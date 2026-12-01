@@ -1,5 +1,6 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from hashlib import sha256
 import unittest
 
 import numpy as np
@@ -7,7 +8,7 @@ import pandas as pd
 from scipy.special import expit
 
 from reviewlab.benchmark import compare, load_bundle
-from reviewlab.data import BUNDLE, prepare, verified_source
+from reviewlab.data import BUNDLE, SHA256, prepare, verified_source
 from reviewlab.model import content_tokens, rule_signals, rule_votes
 from reviewlab.weighted_rules import weighted_evidence
 
@@ -46,6 +47,11 @@ class ScreeningTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "checksum"):
                 verified_source(path)
             self.assertEqual(path.read_bytes(), b"unrelated file")
+
+    def test_source_archive_recreates_the_published_bytes(self):
+        with TemporaryDirectory() as dest:
+            path = verified_source(Path(dest) / "new" / "reviews.csv")
+            self.assertEqual(sha256(path.read_bytes()).hexdigest(), SHA256)
 
     def test_frozen_model_and_rules_reproduce_all_test_scores(self):
         matrix = self.model.tfidf.transform(self.test.text)

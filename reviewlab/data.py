@@ -1,7 +1,7 @@
 from hashlib import sha256
+import gzip
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from urllib.request import Request, urlopen
 
 import pandas as pd
 from sklearn.model_selection import train_test_split
@@ -11,6 +11,7 @@ from reviewlab.model import content_tokens
 
 PROJECT = Path(__file__).resolve().parents[1]
 RAW_DATA = PROJECT / "data" / "reviews.csv"
+SOURCE_ARCHIVE = PROJECT / "artifacts" / "salminen-reviews.csv.gz"
 BUNDLE = PROJECT / "artifacts" / "screening.zip"
 SOURCE = "https://osf.io/download/3vds7/"
 SHA256 = "ea03422988824bc917b5f7217e3867e27b597c647d5261adfae73cd7a85e1e1a"
@@ -18,21 +19,20 @@ SEED = 42
 
 
 def verified_source(path: Path) -> Path:
-    """Fetch the cited version once. Never replace an existing, different dataset."""
+    """Verify cached bytes or materialize the archived OSF release for offline training."""
     if path.exists():
         if sha256(path.read_bytes()).hexdigest() != SHA256:
             raise ValueError(f"Dataset checksum differs from the OSF record: {path}")
         return path
     path.parent.mkdir(parents=True, exist_ok=True)
-    request = Request(SOURCE, headers={"User-Agent": "AmazonReviewScreening/1.0"})
-    with urlopen(request, timeout=90) as response:
-        raw = response.read()
+    with gzip.open(SOURCE_ARCHIVE, "rb") as source:
+        raw = source.read()
     if sha256(raw).hexdigest() != SHA256:
-        raise ValueError("OSF download did not match the published SHA-256 checksum.")
+        raise ValueError("Archived data did not match the published OSF SHA-256 checksum.")
     with NamedTemporaryFile(dir=path.parent, delete=False) as handle:
         temp = Path(handle.name)
-        handle.write(raw)
     try:
+        temp.write_bytes(raw)
         temp.replace(path)
     finally:
         temp.unlink(missing_ok=True)

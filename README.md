@@ -32,7 +32,7 @@ How well can an explainable text classifier distinguish generated review text fr
 
 Salminen, Kandpal, Kamel, Jung and Jansen released **40,432** reviews in ten product categories, half original Amazon texts (OR), half texts from their GPT-2 generator (CG). OR describes provenance. An original review can contain deceptive claims. CG is the positive class in this experiment. [OSF dataset](https://osf.io/tyue9/) · [Authors’ study](https://doi.org/10.1016/j.jretconser.2021.102771)
 
-The OSF project lists **Creative Commons Attribution 4.0 International**. The bundled test subset retains the source text and labels, trims surrounding whitespace, renames category display values and adds local record IDs and predictions. IDs are one-based CSV data-record positions. Product ASINs, reviewer IDs and verified-purchase fields are unavailable. The app filters by product category. [Project metadata](https://api.osf.io/v2/nodes/tyue9/) · [OSF license record](https://api.osf.io/v2/licenses/563c1cf88c5e4a3877f9e96a/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+The OSF project lists **Creative Commons Attribution 4.0 International**. The [compressed source CSV](artifacts/salminen-reviews.csv.gz) reproduces the published bytes when unpacked. The bundled test subset retains the source text and labels, trims surrounding whitespace, renames category display values and adds local record IDs and predictions. IDs are one-based CSV data-record positions. Product ASINs, reviewer IDs and verified-purchase fields are unavailable. The app filters by product category. [Project metadata](https://api.osf.io/v2/nodes/tyue9/) · [OSF license record](https://api.osf.io/v2/licenses/563c1cf88c5e4a3877f9e96a/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
 1. Verify the source CSV against the OSF SHA-256 digest, `ea03422988824bc917b5f7217e3867e27b597c647d5261adfae73cd7a85e1e1a`. Normalize Unicode, decode HTML entities, strip tags, lowercase, tokenize and remove English stopwords. Preserve negations such as *not* and *never*.
 2. Remove two records with no content tokens and 66 repeated token sequences. No sequence carried conflicting labels. Split the remaining **40,364** records by label and category, using an 80/20 split and seed 42. Exact normalized token sequences are disjoint across partitions.
@@ -60,7 +60,7 @@ For an input with term vector **x**, the model score is **sigmoid(intercept + Σ
 
 ## Reproduce the experiment
 
-These commands use the environment created above. Training downloads the verified CSV on first use and reuses it from `data/reviews.csv` thereafter. It fits the classifier, scores all three methods and writes the model, holdout and metrics as one ZIP containing ordinary JSON and CSV.
+These commands use the environment created above. Training unpacks the included OSF source, checks its digest and caches it at `data/reviews.csv`. It fits the classifier, scores all three methods and writes the model, holdout and metrics as one ZIP containing ordinary JSON and CSV. Training and comparison both work offline after dependency installation.
 
 ```powershell
 .\.venv\Scripts\python.exe -m reviewlab.train

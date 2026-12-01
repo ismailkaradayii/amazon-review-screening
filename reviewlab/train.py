@@ -56,7 +56,7 @@ def train(data_path: Path, output: Path) -> dict:
 
 def main():
     parser = argparse.ArgumentParser(description="Reproduce the offline Amazon review benchmark.")
-    parser.add_argument("--data", type=Path, default=RAW_DATA, help="Path for the verified OSF CSV")
+    parser.add_argument("--data", type=Path, default=RAW_DATA, help="Local cache path for the verified OSF CSV")
     parser.add_argument("--output", type=Path, default=BUNDLE, help="Output model and benchmark ZIP")
     args = parser.parse_args()
     report = train(args.data, args.output)
