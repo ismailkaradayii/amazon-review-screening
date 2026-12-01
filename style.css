@@ -1,0 +1,26 @@
+.stMainBlockContainer {max-width: 1160px; padding-top: 2.4rem; padding-bottom: 3rem;}
+h1, h2, h3 {letter-spacing: -.035em;}
+h1 {color: #123d3c; font-family: "STIX Two Text", Georgia, serif; font-weight: 600;}
+.st-key-custom_input {background-color: #fff;}
+.review {border: 0; border-left: 4px solid #00695e; background: #eeefe8; color: #192d32;
+  font-family: "STIX Two Text", Georgia, serif; font-size: 1.25rem; line-height: 1.48;
+  margin: 0 0 .35rem; padding: 1rem 1.2rem; white-space: pre-wrap; overflow-wrap: anywhere;}
+.effect {display: grid; grid-template-columns: minmax(0, 1.45fr) .7fr 3.5em; gap: .4rem;
+  align-items: center; border-bottom: 1px solid #dfdfd5; padding: .24rem 0; font-size: .9rem;}
+.effect span {overflow-wrap: anywhere;}
+.effect i {height: 5px; background: #e3e4dc; display: block; border-radius: 4px;}
+.effect i b {height: 5px; display: block; border-radius: 4px;}
+.effect strong {text-align: right; font-variant-numeric: tabular-nums; font-weight: 550;}
+.rule {border-bottom: 1px solid #d9ded5; padding: .22rem 0 .4rem; display: flex;
+  gap: .6rem; align-items: center; justify-content: space-between;}
+.rule b {font-weight: 600; font-size: .93rem;}
+.rule small {display: block; color: #485d5d; font-size: .81rem;}
+.flag {font-size: .78rem; color: #536361; background: #e6e9e3; border-radius: 4px; padding: .1rem .42rem;}
+.flag.active {background: #cee3da; color: #0e534b;}
+.matrix {width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; margin: .5rem 0 1rem;}
+.matrix caption {text-align: left; padding: .25rem 0 .65rem; color: #173b39; font-weight: 650;}
+.matrix th, .matrix td {padding: .6rem .5rem; text-align: right; border-bottom: 1px solid #d9ded5;}
+.matrix th:first-child {text-align: left; font-weight: 550;}
+.matrix thead th {font-size: .8rem; color: #455b58; white-space: normal;}
+.matrix td.match {background: #dcece3;}
+@media(max-width: 640px) {.stMainBlockContainer {padding-top: 2.1rem;} .review {font-size: 1.05rem;}}
