@@ -7,6 +7,7 @@ import streamlit as st
 from reviewlab.benchmark import load_bundle
 from reviewlab.data import BUNDLE
 from reviewlab.inspector import inspector
+from reviewlab.visuals import cover, data_flow, mount, threshold_data
 
 
 st.set_page_config(page_title="Amazon review screening", page_icon="📖", layout="wide")
@@ -41,10 +42,9 @@ def matrix(title, numbers):
       <tr><th scope="row">GPT-2 generated</th><td>{fn:,}</td><td class="match">{tp:,}</td></tr></tbody></table>''')
 
 
-def benchmark(report):
+def benchmark(test, report):
     st.header("How well did each method do?")
-    st.write("All three methods saw the same test reviews. F1 combines how many generated reviews a method found "
-             "with how often it was right when it flagged one. A score of 1 is perfect.")
+    st.write("Explore the text model’s cutoff on the same test reviews used to compare all three methods.")
     category = st.selectbox("Product category for test results", ["All categories", *sorted(report["categories"])],
                             key="results_category", persist_state="session")
     metrics = report["overall"] if category == "All categories" else report["categories"][category]
@@ -52,7 +52,12 @@ def benchmark(report):
                "Four fixed rules": metrics["rules"]}
     (tn, fp), (fn, tp) = metrics["model"]["matrix"]
     n, positives = tn + fp + fn + tp, fn + tp
-    st.caption(f"{n:,} test reviews · {positives:,} generated and {n - positives:,} original · fixed decision thresholds")
+    st.caption(f"{n:,} test reviews · {positives:,} generated and {n - positives:,} original")
+    sample = test if category == "All categories" else test.loc[test.category.eq(category)]
+    mount("threshold", threshold_data(sample, category))
+    st.subheader("Published results at the fixed thresholds")
+    st.write("F1 combines how many generated reviews a method found with how often it was right when it flagged one. "
+             "A score of 1 is perfect.")
     bars = []
     for i, (name, scores) in enumerate(methods.items()):
         value = scores["f1"]
@@ -86,12 +91,14 @@ def method(report):
     st.header("Where do the reviews come from?")
     st.write("Salminen and colleagues released the English Fake Reviews Dataset on the Open Science Framework. "
              "The app reads the published dataset. It does not fetch live Amazon reviews.")
-    st.markdown(f"**Amazon original (OR)** · {audit['source_labels']['OR']:,} original Amazon reviews.  \n"
-                f"**GPT-2 generated (CG)** · {audit['source_labels']['CG']:,} reviews produced by the researchers with GPT-2.")
-    cols = st.columns(3)
-    for col, name, value in zip(cols, ["Source reviews", "Training reviews", "Test reviews"],
-                                [audit["source_rows"], report["train_rows"], report["test_rows"]]):
-        col.metric(name, f"{value:,}", border=True)
+    data_flow(report)
+    with st.expander("Source labels and exact totals"):
+        st.markdown(f"**Amazon original (OR)** · {audit['source_labels']['OR']:,} original Amazon reviews.  \n"
+                    f"**GPT-2 generated (CG)** · {audit['source_labels']['CG']:,} reviews produced by the researchers with GPT-2.")
+        cols = st.columns(3)
+        for col, name, value in zip(cols, ["Source reviews", "Training reviews", "Test reviews"],
+                                    [audit["source_rows"], report["train_rows"], report["test_rows"]]):
+            col.metric(name, f"{value:,}", border=True)
     st.subheader("How were training and testing kept separate?")
     st.write(f"Cleaning removed {audit['empty_after_cleaning']} entries with no usable words, {audit['duplicate_rows']} "
              f"exact repeats and {audit['near_duplicate_rows']} additional near duplicates before the split. "
@@ -128,13 +135,12 @@ def method(report):
 
 
 st.html(Path(__file__).with_name("style.css"))
-st.html('''<header class="masthead"><p class="eyebrow">E-commerce project</p>
-         <h1 id="amazon-review-screening">Amazon review screening</h1>
-         <p>Compare original Amazon reviews with GPT-2 text and see what the model gets right or wrong.</p></header>''')
 if not BUNDLE.is_file():
+    st.title("Amazon review screening")
     st.error("The experiment bundle is missing. Rebuild it with python -m reviewlab.train.")
     st.stop()
 model, test, report = experiment(str(BUNDLE), BUNDLE.stat().st_mtime_ns)
+cover(test)
 with st.container(horizontal=True, vertical_alignment="center", key="view_tools"):
     workspace = st.segmented_control("Choose a view", ["Inspect", "Test results", "Data & method"],
                                      default="Inspect", required=True, wrap=True, label_visibility="collapsed", key="workspace")
@@ -142,6 +148,6 @@ with st.container(horizontal=True, vertical_alignment="center", key="view_tools"
 if workspace == "Inspect":
     inspector(model, test)
 elif workspace == "Test results":
-    benchmark(report)
+    benchmark(test, report)
 else:
     method(report)

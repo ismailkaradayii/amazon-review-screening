@@ -7,6 +7,7 @@ import pandas as pd
 import streamlit as st
 
 from reviewlab.model import MODEL_THRESHOLD, RULE_THRESHOLD, rule_signals, words
+from reviewlab.visuals import rating_panel, term_panel
 from reviewlab.weighted_rules import WEIGHTED_THRESHOLD, weighted_evidence
 
 
@@ -114,6 +115,10 @@ def result_card(review, probability, evidence, votes):
         detail = ("The model flagged an original Amazon review as generated." if predicted == "CG"
                   else "The model classified a GPT-2 review as an Amazon original.")
     score = f"{probability:.1%}" if evidence else "No score"
+    meter = (f'<div class="score-visual" aria-label="Generated score {score}, cutoff {MODEL_THRESHOLD:.0%}">'
+             f'<div class="score-rail" aria-hidden="true"><i style="left:{probability:.3%}"></i>'
+             f'<b style="left:{MODEL_THRESHOLD:.2%}"></b></div><div class="score-scale"><span>Original end</span>'
+             f'<span>{MODEL_THRESHOLD:.0%} cutoff</span><span>Generated end</span></div></div>' if evidence else "")
     rule_label = LABELS["CG" if votes >= RULE_THRESHOLD else "OR"]
     reference = f"Test review #{review.review_id:05d}" if review.review_id is not None else "Last submitted review"
     meta = [review.category, f"{review.rating} / 5 stars"]
@@ -123,11 +128,12 @@ def result_card(review, probability, evidence, votes):
         <article class="review-paper" aria-label="Selected review">
           <p class="eyebrow">{reference}</p>
           {quote_text(review.text)}
-          <div class="review-meta">{tags}</div>
+          <div class="review-footer"><div class="review-meta">{tags}</div>
+            <a class="jump-to-lab" href="#review-experiments" target="_self">{'Explore words &amp; stars' if evidence else 'Try the star ratings'} ↓</a></div>
         </article>
         <section class="decision-card {tone}" aria-label="Model decision" aria-live="polite">
           <div class="decision-top"><span class="eyebrow">Model prediction</span><span class="status">{status}</span></div>
-          <h2>{heading}</h2><p class="decision-note">{detail}</p>
+          <h2>{heading}</h2><p class="decision-note">{detail}</p>{meter}
           <dl class="score-list">
             <div><dt>Score for generated text</dt><dd>{score}</dd></div>
             <div><dt>Dataset label</dt><dd>{actual}</dd></div>
@@ -137,28 +143,12 @@ def result_card(review, probability, evidence, votes):
       </div>''')
 
 
-def term_list(title, items, scale, direction):
-    rows = []
-    for item in items[:3]:
-        effect = item.contribution
-        width = 100 * abs(effect) / scale
-        rows.append(f'<li><span class="term">{escape(item.term)}</span>'
-                    f'<i aria-hidden="true"><b style="width:{width:.2f}%"></b></i><strong>{effect:+.3f}</strong></li>')
-    listing = '<ul>' + ''.join(rows) + '</ul>' if rows else '<p class="no-terms">No terms in this direction.</p>'
-    return f'<div class="terms {direction}"><h4>{title}</h4>{listing}</div>'
-
-
 def explanation(model, review, evidence):
-    st.subheader("Why this prediction?")
     if not evidence:
+        st.subheader("Which words moved the score?")
         st.write("There are no matched terms to explain. In the test results, such rows use only the model intercept.")
         return
-    st.write("A word or phrase can push the score toward either source. A longer bar means a larger contribution.")
-    scale = max(abs(item.contribution) for item in evidence) or 1.0
-    toward_cg = [item for item in evidence if item.contribution > 0]
-    toward_or = [item for item in reversed(evidence) if item.contribution < 0]
-    st.html('<div class="term-grid">' + term_list("Toward GPT-2", toward_cg, scale, "cg") +
-            term_list("Toward original", toward_or, scale, "or") + '</div>')
+    term_panel(evidence, model.intercept)
     with st.expander("All term contributions"):
         total = sum(item.contribution for item in evidence)
         st.write("Each contribution is the term’s TF-IDF weight in this review multiplied by its learned coefficient. "
@@ -168,20 +158,20 @@ def explanation(model, review, evidence):
         cols = ["Term", "TF-IDF (x)", "Coefficient (w)", "Contribution (w × x)"]
         st.dataframe(pd.DataFrame(values, columns=cols), hide_index=True,
                      column_config={c: st.column_config.NumberColumn(format="%.4f") for c in cols[1:]})
-    if review.label == "OR" and toward_cg:
+    if review.label == "OR" and any(term.contribution > 0 for term in evidence):
         st.caption("An original reviewer can use these same expressions. The model’s weights describe this training dataset.")
 
 
 def rules_panel(review, signals, votes):
-    st.subheader("What did the rules find?")
-    st.write(f"{votes} of 4 rules matched. At least {RULE_THRESHOLD} matches predict generated text.")
     rows = []
     for rule in signals:
         name, detail = escape(rule.name), escape(rule.detail)
         flag = "Matched" if rule.active else "Off"
         rows.append(f'<li><div><strong>{name}</strong><small>{detail}</small></div>'
                     f'<span class="flag {"on" if rule.active else ""}">{flag}</span></li>')
-    st.html('<ul class="rule-list">' + ''.join(rows) + '</ul>')
+    with st.expander("Four rules at the recorded rating"):
+        st.write(f"{votes} of 4 rules matched at {review.rating} stars. At least {RULE_THRESHOLD} matches predict generated text.")
+        st.html('<ul class="rule-list">' + ''.join(rows) + '</ul>')
     with st.expander("Six weighted rules"):
         result = weighted_evidence(review.text, review.rating)
         decision = LABELS["CG" if result.score >= WEIGHTED_THRESHOLD else "OR"]
@@ -208,10 +198,11 @@ def inspector(model, test):
     signals = rule_signals(review.text, review.rating)
     votes = sum(rule.active for rule in signals)
     result_card(review, probability, evidence, votes)
-    st.caption(f"A score of {MODEL_THRESHOLD:.0%} or higher predicts generated text. "
-               "This score cannot verify a purchase or a payment for a review.")
-    left, right = st.columns([1.25, 1], gap="large")
+    st.html(f'<p id="review-experiments" class="lab-note" tabindex="-1">A score of {MODEL_THRESHOLD:.0%} or higher '
+            'predicts generated text. This score cannot verify a purchase or a payment for a review.</p>')
+    left, right = st.columns([1.05, 1], gap="medium")
     with left:
         explanation(model, review, evidence)
     with right:
+        rating_panel(review, probability, bool(evidence), model)
         rules_panel(review, signals, votes)
