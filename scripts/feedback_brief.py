@@ -123,7 +123,7 @@ def main():
         y = para(LEFT+89, y, body, RIGHT-LEFT-89, 9.9, 14) + 5
     y += 19
     text(LEFT, y, "Demoda göstereceğin örnek", 12.5, "Strong", TEAL)
-    y = para(LEFT, y+7, "Inspect ekranında “Model false positive” filtresinden #00186'yı seç. "
+    y = para(LEFT, y+7, "Inspect ekranında “False alarm” seçeneğiyle #00186'yı aç. "
              "Özgün bir yorumun neden %63,3 ile CG eşiğini aştığını “All term contributions” "
              "tablosunda göster.", size=10.1)
     if y > 769:

@@ -34,7 +34,7 @@ The model predicts CG at a score of 0.50 or higher. A second [baseline with six 
 | Six weighted rules | 0.467 |
 | Four fixed rules | 0.031 |
 
-The model incorrectly flagged 287 original reviews and missed 409 generated reviews. The **Benchmark** screen shows the [confusion matrices for all three methods](results/benchmark.json). In **Inspect**, open review **#00186** to see how the words *great product* pushed an original review above the CG threshold.
+The model incorrectly flagged 287 original reviews and missed 409 generated reviews. **Test results** shows the [confusion matrices for all three methods](results/benchmark.json). In **Inspect**, select **False alarm** to see how *great product* pushed original review **#00186** above the CG threshold. Select **Write your own** to try another English review.
 
 ## Run the demo
 

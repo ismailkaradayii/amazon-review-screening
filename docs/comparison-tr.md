@@ -1,6 +1,6 @@
 # İki prototipin karşılaştırması
 
-4 Aralık 2026 güncellemesi. GitHub'daki model ile Gemini prototipinin modelini aynı temizlenmiş eğitim ve test kümelerinde karşılaştırdım. Gemini prototipinden ana uygulamaya alınan en önemli katkı altı ağırlıklı kural. İki kural kümesi de **Benchmark** ekranında mevcut.
+4 Aralık 2026 güncellemesi. GitHub'daki model ile Gemini prototipinin modelini aynı temizlenmiş eğitim ve test kümelerinde karşılaştırdım. Gemini prototipinden ana uygulamaya alınan en önemli katkı altı ağırlıklı kural. İki kural kümesi de **Test results** ekranında mevcut.
 
 ## Aynı veriyle sonuç
 
