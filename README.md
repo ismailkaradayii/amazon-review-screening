@@ -15,6 +15,8 @@ Can a text classifier distinguish GPT-2-generated product reviews from original 
 
 Cleaning removed two entries with no usable words, 66 exact duplicates and 125 near duplicates. The 80/20 split was stratified by label and product category (seed 42). Only training reviews were used to fit TF-IDF and logistic regression.
 
+![Data & method with the test set selected. It contains 4,044 original reviews and 4,004 generated reviews.](docs/screenshots/data-split.png)
+
 ## Rule baselines
 
 The [four-rule baseline](reviewlab/model.py) predicts CG when at least two conditions hold.
@@ -26,6 +28,10 @@ The [four-rule baseline](reviewlab/model.py) predicts CG when at least two condi
 
 The model predicts CG at a score of 0.50 or higher. A second [baseline with six weighted rules](reviewlab/weighted_rules.py) also checks for repetition and promotional phrases. Its threshold is 0.45.
 
+In the five-word example below, changing the rating from four to five stars makes both rule methods flag the review. The text model's score stays at 42.9%.
+
+<img src="docs/screenshots/star-rating.png" width="510" alt="At five stars, the four-rule method gives 2 votes and the weighted method scores 0.50. Both predict generated text.">
+
 ## Results
 
 | Method | F1 for CG on 8,048 test reviews |
@@ -34,7 +40,9 @@ The model predicts CG at a score of 0.50 or higher. A second [baseline with six 
 | Six weighted rules | 0.467 |
 | Four fixed rules | 0.031 |
 
-The model incorrectly flagged 287 original reviews and missed 409 generated reviews. **Test results** shows the [confusion matrices for all three methods](results/benchmark.json). In **Inspect**, select **False alarm** to see how *great product* pushed original review **#00186** above the CG threshold. Select **Write your own** to try another English review.
+The model incorrectly flagged 287 original reviews and missed 409 generated reviews. **Test results** shows the [confusion matrices for all three methods](results/benchmark.json).
+
+![Test results at the published 50% cutoff. The score histogram shows originals above the line and generated reviews below it. The model found 3,595 of the 4,004 generated reviews.](docs/screenshots/test-results.png)
 
 ## Run the demo
 
@@ -46,3 +54,7 @@ python -m streamlit run app.py
 ```
 
 Open [localhost:8501](http://localhost:8501). The trained model is included. The project uses Streamlit, scikit-learn, pandas, NumPy and SciPy. [Library versions](requirements.txt)
+
+In **Inspect**, select **False alarm** to see how *great product* pushed original review **#00186** above the CG threshold. Select **Write your own** to try another English review.
+
+![The Inspect view shows the original Amazon review about a shower curtain beside the model's incorrect GPT-2 prediction at 63.3%.](docs/screenshots/inspect-false-alarm.png)
