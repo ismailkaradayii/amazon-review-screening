@@ -34,7 +34,8 @@ def contribution_table(heading, effects, color, scale):
 
 
 def render_scores(model, text, rating, label=None):
-    probability, effects = model.explain(text)
+    probability, evidence = model.explain_terms(text)
+    effects = [(item.term, item.contribution) for item in evidence]
     signals = rule_signals(text, rating)
     votes = sum(rule.active for rule in signals)
     model_label = "CG" if probability >= MODEL_THRESHOLD else "OR"
@@ -50,7 +51,8 @@ def render_scores(model, text, rating, label=None):
     details, rules = st.columns([1.35, 1], gap="large")
     with details:
         st.subheader("Words behind the score")
-        st.caption("Each value is a contribution to log-odds. Both columns use the same scale.")
+        st.caption("Each value is the learned coefficient × this review’s TF-IDF weight, in log-odds. "
+                   "Positive values favor CG and negative values favor OR.")
         if effects:
             max_effect = max(abs(value) for _, value in effects) or 1.0
             cg, original = st.columns(2)
@@ -64,8 +66,14 @@ def render_scores(model, text, rating, label=None):
                 total = sum(value for _, value in effects)
                 st.caption(f"Intercept {model.intercept:+.4f} + term sum {total:+.4f} "
                            f"= log-odds {model.intercept + total:+.4f}.")
-                st.dataframe(pd.DataFrame(effects, columns=["Term", "Log-odds contribution"]),
-                             hide_index=True)
+                st.write("The coefficient is shared across reviews. A term’s local contribution "
+                         "depends on its weight here. These associations describe this training corpus. "
+                         "Purchase history and the writer’s intent would require independent evidence.")
+                values = [(item.term, item.tfidf, item.coefficient, item.contribution) for item in evidence]
+                feature_columns = ["Term", "TF-IDF (x)", "Coefficient (w)", "Contribution (w × x)"]
+                st.dataframe(pd.DataFrame(values, columns=feature_columns), hide_index=True,
+                             column_config={key: st.column_config.NumberColumn(format="%.4f")
+                                            for key in feature_columns[1:]})
         else:
             st.info("The inspector abstains when no training term matches. The fixed benchmark "
                     "uses the intercept-only score for these rows.")
@@ -157,6 +165,9 @@ def matrix(title, numbers):
 
 def benchmark(test, report):
     st.subheader("Held-out benchmark")
+    st.caption("The primary comparison uses F1 for GPT-2-generated text (CG) at fixed thresholds. "
+               "The method with higher CG F1 performs better on this task. "
+               "Precision, recall and ROC-AUC give context.")
     category = st.selectbox("Benchmark category", ["All categories", *sorted(report["categories"])])
     subset = test if category == "All categories" else test.loc[test.category.eq(category)]
     metrics = report["overall"] if category == "All categories" else report["categories"][category]
@@ -204,19 +215,49 @@ def method(report):
                                  [audit["source_rows"], report["train_rows"], report["test_rows"]]):
         col.metric(title, f"{value:,}")
     st.markdown("**What the labels mean**")
-    st.write("OR marks an original Amazon review in the research corpus. CG marks a text produced by "
+    st.write(f"The Fake Reviews Dataset contains {audit['source_labels']['OR']:,} OR and "
+             f"{audit['source_labels']['CG']:,} CG records before cleaning. "
+             "OR marks an original Amazon review in the research corpus. CG marks a text produced by "
              "the authors’ GPT-2 generator. The labels describe provenance. A model score cannot establish "
              "a purchase, the writer’s intent, or whether an individual review is fraudulent.")
     st.markdown("**Preparation and split**")
-    st.write(f"After Unicode normalization, tokenization and English stopword removal, "
-             f"{audit['empty_after_cleaning']} rows had no tokens, {audit['conflicting_label_rows']} "
-             f"rows had conflicting labels and {audit['duplicate_rows']} repeated a retained token sequence. "
-             f"The remaining {audit['usable_rows']:,} reviews were split 80/20 by label and category "
+    st.write(f"After normalization, {audit['empty_after_cleaning']} rows had no content tokens. "
+             f"Cleaning removed {audit['duplicate_rows']} exact repeats and "
+             f"{audit['conflicting_label_rows']} rows in groups with conflicting source labels.")
+    st.write(f"Before splitting, {audit['near_duplicate_rows']} additional rows were removed as "
+             f"near duplicates. Reviews were linked when the Jaccard similarity of their sets of "
+             f"adjacent content-word pairs reached {audit['near_threshold']:.0%}. "
+             "Matching links were grouped across all categories. For a single-label group, "
+             "only the earliest source record was retained.")
+    st.write(f"The remaining {audit['usable_rows']:,} reviews were split 80/20 by label and category "
              f"with seed {report['seed']}. Vocabulary and inverse document frequencies were fitted on training data.")
+    if audit["near_pair_examples"]:
+        with st.expander("Show examples of near duplicates"):
+            st.caption("These are source CSV row IDs before splitting. Similarity is the number of shared "
+                       "word pairs divided by the number of distinct word pairs across the two reviews.")
+            examples = pd.DataFrame([
+                {"First ID": f"#{pair['review_ids'][0]:05d}", "Second ID": f"#{pair['review_ids'][1]:05d}",
+                 "Shared": pair["shared_shingles"], "Distinct across both": pair["union_shingles"],
+                 "Similarity": pair["shared_shingles"] / pair["union_shingles"]}
+                for pair in audit["near_pair_examples"]
+            ])
+            st.dataframe(examples, hide_index=True,
+                         column_config={"Similarity": st.column_config.NumberColumn(format="%.3f")})
     st.markdown("**What the model sees**")
     st.write(f"The model uses {report['features']:,} text features, comprising unigrams and bigrams. "
              "The rules also use star rating. Dataset fields support a product-category filter. "
              "Product IDs, reviewer IDs and purchase verification are unavailable.")
+    with st.expander("How a score links back to its review"):
+        st.markdown(
+            "| Stored information | How the prototype uses it |\n"
+            "| --- | --- |\n"
+            "| Source CSV row ID | Links a held-out prediction back to the original record. |\n"
+            "| Text and rating | The classifier uses text. The rules also inspect the rating. |\n"
+            "| Category and OR/CG label | Determine the stratified split and allow results to be checked by category. |\n"
+            "| Score and rule outcomes | Stored with each held-out ID so a prediction and its error can be reproduced. |"
+        )
+        st.caption("A platform moderation queue would also need decision history and authorized account "
+                   "or transaction evidence. This local experiment has no account data and removes no reviews.")
     st.markdown("**Data credit**")
     st.markdown("J. Salminen, C. Kandpal, A. M. Kamel, S. Jung and B. J. Jansen. "
                 "The demo includes a filtered, scored subset of their 2021 data release. "

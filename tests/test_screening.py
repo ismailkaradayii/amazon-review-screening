@@ -1,6 +1,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from hashlib import sha256
+import json
 import unittest
 
 import numpy as np
@@ -75,6 +76,19 @@ class ScreeningTests(unittest.TestCase):
         self.assertEqual(empty_terms, [])
         self.assertAlmostEqual(empty_score, expit(self.model.intercept))
 
+    def test_explanation_uses_the_fitted_weight_and_the_reviews_own_tfidf(self):
+        row = self.test.loc[self.test.review_id.eq(186)].iloc[0]
+        score, evidence = self.model.explain_terms(row.text)
+        x = self.model.tfidf.transform([row.text])
+        for item in evidence:
+            j = self.model.tfidf.vocabulary_[item.term]
+            self.assertAlmostEqual(item.tfidf, x[0, j])
+            self.assertAlmostEqual(item.coefficient, self.model.weights[j])
+            self.assertAlmostEqual(item.contribution, x[0, j] * self.model.weights[j])
+        self.assertAlmostEqual(score, row.model_score)
+        self.assertGreater(evidence[0].contribution, 0)
+        self.assertLess(evidence[-1].contribution, 0)
+
     def test_weighted_promotion_and_repetition(self):
         points = weighted_evidence("Great product! I highly recommend it.", 5)
         self.assertAlmostEqual(points.score, 0.65)
@@ -91,4 +105,12 @@ class ScreeningTests(unittest.TestCase):
         audit = self.report["audit"]
         self.assertEqual(self.report["train_rows"] + len(self.test), audit["usable_rows"])
         self.assertEqual(audit["usable_rows"] + audit["empty_after_cleaning"] +
-                         audit["duplicate_rows"] + audit["conflicting_label_rows"], audit["source_rows"])
+                         audit["duplicate_rows"] + audit["near_duplicate_rows"] +
+                         audit["conflicting_label_rows"], audit["source_rows"])
+        self.assertEqual(audit["usable_labels"], {
+            label: n + self.report["test_labels"][label] for label, n in self.report["train_labels"].items()
+        })
+
+    def test_exported_report_is_the_one_served_by_the_app(self):
+        path = BUNDLE.parents[1] / "results" / "benchmark.json"
+        self.assertEqual(json.loads(path.read_text(encoding="utf-8")), self.report)

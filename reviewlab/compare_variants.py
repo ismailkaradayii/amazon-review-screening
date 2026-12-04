@@ -51,5 +51,5 @@ if __name__ == "__main__":
     document = json.dumps(comparison(), indent=2, allow_nan=False)
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(document + "\n", encoding="utf-8")
+        args.output.write_text(document + "\n", encoding="utf-8", newline="\n")
     print(document)

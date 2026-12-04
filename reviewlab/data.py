@@ -6,6 +6,7 @@ from tempfile import NamedTemporaryFile
 import pandas as pd
 from sklearn.model_selection import train_test_split
 
+from reviewlab.deduplicate import deduplicate
 from reviewlab.model import content_tokens
 
 
@@ -51,18 +52,15 @@ def prepare(raw: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     frame["text"] = frame["text"].fillna("").str.strip()
     frame["text_key"] = frame["text"].map(lambda text: " ".join(content_tokens(text)))
     empty = frame["text_key"].eq("")
-    usable = frame.loc[~empty]
-    conflicting = usable.groupby("text_key")["label"].transform("nunique").gt(1)
-    consistent = usable.loc[~conflicting]
-    clean = consistent.drop_duplicates("text_key", keep="first").copy()
+    clean, duplicate_audit = deduplicate(frame.loc[~empty])
     clean["target"] = clean["label"].eq("CG").astype(int)
     audit = {
         "source_rows": len(raw),
         "source_labels": raw["label"].value_counts().to_dict(),
         "empty_after_cleaning": int(empty.sum()),
-        "conflicting_label_rows": int(conflicting.sum()),
-        "duplicate_rows": len(consistent) - len(clean),
+        **duplicate_audit,
         "usable_rows": len(clean),
+        "usable_labels": clean["label"].value_counts().to_dict(),
     }
     return clean, audit
 

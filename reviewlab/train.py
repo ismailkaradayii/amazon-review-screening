@@ -40,6 +40,7 @@ def train(data_path: Path, output: Path) -> dict:
         "test_labels": test["label"].value_counts().to_dict(),
         "zero_feature_test_rows": int(np.count_nonzero(test_matrix.getnnz(axis=1) == 0)),
         "features": len(fitted.terms), "sklearn": sklearn.__version__,
+        "primary_metric": "F1 for CG on the common held-out set at the fixed thresholds",
         "positive_label": "CG", "matrix_order": ["OR", "CG"],
         "model_threshold": MODEL_THRESHOLD, "rule_vote_threshold": RULE_THRESHOLD,
         "weighted_rule_threshold": WEIGHTED_THRESHOLD,
@@ -58,8 +59,12 @@ def main():
     parser = argparse.ArgumentParser(description="Reproduce the offline Amazon review benchmark.")
     parser.add_argument("--data", type=Path, default=RAW_DATA, help="Local cache path for the verified OSF CSV")
     parser.add_argument("--output", type=Path, default=BUNDLE, help="Output model and benchmark ZIP")
+    parser.add_argument("--report", type=Path, help="Also export the benchmark JSON for reading without the app")
     args = parser.parse_args()
     report = train(args.data, args.output)
+    if args.report:
+        args.report.parent.mkdir(parents=True, exist_ok=True)
+        args.report.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf-8", newline="\n")
     print(json.dumps({key: report[key] for key in ("audit", "train_rows", "test_rows", "overall")},
                      indent=2))
     print(f"Saved {args.output}")

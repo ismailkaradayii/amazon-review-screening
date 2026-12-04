@@ -63,6 +63,17 @@ def rule_votes(text: str, rating: int) -> int:
     return sum(rule.active for rule in rule_signals(text, rating))
 
 
+@dataclass(frozen=True)
+class TermEvidence:
+    term: str
+    tfidf: float
+    coefficient: float
+
+    @property
+    def contribution(self) -> float:
+        return self.tfidf * self.coefficient
+
+
 @dataclass
 class ScreeningModel:
     tfidf: TfidfVectorizer
@@ -70,12 +81,16 @@ class ScreeningModel:
     weights: np.ndarray
     intercept: float
 
-    def explain(self, text: str) -> tuple[float, list[tuple[str, float]]]:
+    def explain_terms(self, text: str) -> tuple[float, list[TermEvidence]]:
         row = self.tfidf.transform([text]).tocsr()
-        contributions = self.weights[row.indices] * row.data
-        score = float(expit(self.intercept + contributions.sum()))
-        effects = [(str(self.terms[i]), float(c)) for i, c in zip(row.indices, contributions)]
-        return score, sorted(effects, key=lambda pair: (-pair[1], pair[0]))
+        evidence = [TermEvidence(str(self.terms[i]), float(value), float(self.weights[i]))
+                    for i, value in zip(row.indices, row.data)]
+        score = float(expit(self.intercept + sum(item.contribution for item in evidence)))
+        return score, sorted(evidence, key=lambda item: (-item.contribution, item.term))
+
+    def explain(self, text: str) -> tuple[float, list[tuple[str, float]]]:
+        score, evidence = self.explain_terms(text)
+        return score, [(item.term, item.contribution) for item in evidence]
 
     def serialize(self) -> dict:
         return {

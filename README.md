@@ -1,14 +1,16 @@
 # Amazon review screening
 
-An individual e-commerce term project by **İsmail Karadayı**. The prototype compares TF-IDF logistic regression with two transparent rule sets on English product reviews. Each prediction can be traced to the words, bigrams and rules that affected it.
+Individual e-commerce term project by **İsmail Karadayı**. The demo asks whether a text classifier can tell a GPT-2-generated review from an original Amazon review and shows how it reached each decision.
 
-**Progress meeting, 3 December 2026** · [One-page brief (PDF)](output/pdf/progress-brief.pdf) · [Türkçe demo akışı ve bireysel plan](docs/meeting-tr.md) · [Research evidence and six course lenses](docs/research-notes.md)
+**4 December 2026** · [Bir sayfalık Türkçe özet (PDF)](output/pdf/geri-bildirim-ozeti.pdf) · [Hocanın geri bildirimi ve kalan işler](docs/feedback-tr.md) · [English working notes for Parts A–F](docs/research-notes.md) · [Current benchmark](results/benchmark.json)
+
+**3 December progress meeting archive** · [One-page brief (PDF)](output/pdf/progress-brief.pdf) · [Original demo notes](docs/meeting-tr.md). These two files describe the earlier split.
 
 ## Run the demo
 
-On Windows with Python 3.13, double-click **start-demo.cmd**. On the first run it creates a local environment and installs dependencies. It opens the app in the default browser. The trained model, test reviews and results are included, so the installed demo works offline. Stop the server with Ctrl+C.
+On Windows with Python 3.13, double-click **start-demo.cmd**. The first run creates a local environment and installs dependencies. The default browser opens. The repository includes the fitted model and test data, so the installed demo works offline. Stop the server with Ctrl+C.
 
-For manual setup in PowerShell, run the following from the repository root.
+For manual setup, run these commands in PowerShell from the repository root.
 
 ```powershell
 py -3.13 -m venv .venv
@@ -16,61 +18,79 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m streamlit run app.py
 ```
 
-Open [the local app](http://127.0.0.1:8501). On macOS or Linux, create the environment with `python3.13 -m venv .venv` and use `.venv/bin/python` for the remaining commands.
+Open [the local app](http://127.0.0.1:8501). On macOS or Linux, use `python3.13 -m venv .venv` and `.venv/bin/python`.
 
 | View | What to try |
 | --- | --- |
-| Inspect | Open the default example **#00026**. Compare the model's score, the rule votes and the source label. Select **Model false positive** and **#00186** to see both methods flag an original review. **Write a review** accepts your own English input. |
-| Benchmark | Compare all three methods on the same records. Select a category to view its scores and confusion matrices. The JSON download includes all ten categories. |
-| Data & method | Check the source labels, attrition, split, training inputs and attribution. |
+| Data & method | Check the meanings of OR and CG, the original class sizes, the records removed and the fixed split. Expand the near-duplicate examples to see source IDs and exact similarities. |
+| Benchmark | Compare all three methods on the same records using F1 for CG. Use the category selector to change the table and confusion matrices together. Download the complete results as JSON. |
+| Inspect | Open **#00026** to see the model and rules disagree. Select **Model false positive → #00186**. Open **All term contributions** to see why an original review crossed the CG threshold. **Write a review** accepts new English text without a source label. |
 
-## Research question
+## Research question and data
 
-How well can an explainable text classifier distinguish generated review text from original Amazon reviews compared with fixed rules? What do its errors imply for customer trust, seller competition and platform governance? The experiment addresses the comparison. The course analysis connects the errors to those marketplace questions.
+On the same held-out English reviews, does TF-IDF logistic regression achieve a higher **F1 score for CG** than the four fixed rules? A second, six-rule baseline checks how the comparison changes with stronger heuristics. Precision, recall, confusion counts and ROC-AUC help interpret the result. The course discussion considers the costs of screening for shoppers, sellers and moderators.
 
-## Data and evaluation
+Salminen, Kandpal, Kamel, Jung and Jansen released the **Fake Reviews Dataset** on the [Open Science Framework](https://osf.io/tyue9/), with **Creative Commons Attribution 4.0 International** recorded in the [OSF project metadata](https://api.osf.io/v2/nodes/tyue9/) and [license record](https://api.osf.io/v2/licenses/563c1cf88c5e4a3877f9e96a/). The data come from the authors’ public release. This project made no live Amazon requests. [Dataset paper](https://doi.org/10.1016/j.jretconser.2021.102771) · [CC BY 4.0 terms](https://creativecommons.org/licenses/by/4.0/)
 
-Salminen, Kandpal, Kamel, Jung and Jansen released **40,432** reviews in ten product categories, half original Amazon texts (OR), half texts from their GPT-2 generator (CG). OR describes provenance. An original review can contain deceptive claims. CG is the positive class in this experiment. [OSF dataset](https://osf.io/tyue9/) · [Authors’ study](https://doi.org/10.1016/j.jretconser.2021.102771)
+**OR** is an original Amazon review selected for the source corpus. **CG** is a review generated by the researchers with GPT-2. Neither label verifies that a purchase occurred or a writer was paid. The [compressed original CSV](artifacts/salminen-reviews.csv.gz) covers ten categories. Our derived files trim whitespace, assign a one-based source record ID, simplify category display names and add predictions. Product and reviewer IDs, timestamps and verified-purchase status are unavailable.
 
-The OSF project lists **Creative Commons Attribution 4.0 International**. The [compressed source CSV](artifacts/salminen-reviews.csv.gz) reproduces the published bytes when unpacked. The bundled test subset retains the source text and labels, trims surrounding whitespace, renames category display values and adds local record IDs and predictions. IDs are one-based CSV data-record positions. Product ASINs, reviewer IDs and verified-purchase fields are unavailable. The app filters by product category. [Project metadata](https://api.osf.io/v2/nodes/tyue9/) · [OSF license record](https://api.osf.io/v2/licenses/563c1cf88c5e4a3877f9e96a/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+| Dataset stage | Original (OR) | GPT-2 (CG) | Total |
+| --- | ---: | ---: | ---: |
+| Published records | 20,216 | 20,216 | 40,432 |
+| Retained after cleaning | 20,215 | 20,024 | 40,239 |
+| Training | 16,171 | 16,020 | 32,191 |
+| Held out | 4,044 | 4,004 | 8,048 |
 
-1. Verify the source CSV against the OSF SHA-256 digest, `ea03422988824bc917b5f7217e3867e27b597c647d5261adfae73cd7a85e1e1a`. Normalize Unicode, decode HTML entities, strip tags, lowercase, tokenize and remove English stopwords. Preserve negations such as *not* and *never*.
-2. Remove two records with no content tokens and 66 repeated token sequences. No sequence carried conflicting labels. Split the remaining **40,364** records by label and category, using an 80/20 split and seed 42. Exact normalized token sequences are disjoint across partitions.
-3. Fit vocabulary, sublinear term frequencies with IDF, and an L2-regularized logistic regression on **32,291** training records. Use unigrams and bigrams, up to 50,000 features, minimum document frequency 2 and C = 4. Rating and category are excluded from model features.
-4. Give one rule vote each for fewer than 12 words, a one- or five-star rating, at least 8% strong evaluative words from a fixed lexicon, and two or more consecutive exclamation or question marks. The rule text and lexicon are in [model.py](reviewlab/model.py). Two votes predict CG. The model uses a fixed 0.50 threshold.
-5. Run the six weighted rules from the earlier Gemini-assisted prototype at their original 0.45 threshold. They consider short extreme reviews, promotional phrases, word diversity, repeated word pairs, emphatic typography and repeated sentence openings. The score is capped at one. [Rule weights](reviewlab/weighted_rules.py) · [Comparison of the two prototypes, in Turkish](docs/comparison-tr.md)
+### Preparation and model
 
-### Results on 8,073 held-out reviews
+1. Verify the SHA-256 of the published CSV, `ea03422988824bc917b5f7217e3867e27b597c647d5261adfae73cd7a85e1e1a`. Decode HTML, normalize Unicode and case, tokenize and remove English stopwords while retaining negations such as *not* and *never*.
+2. Remove two rows with no content tokens. Across the entire corpus, merge identical normalized token sequences and link sequences whose sets of adjacent word pairs have Jaccard similarity **at least 0.80**. A one-word review contributes its single token. Group linked records transitively. Keep the earliest source ID per single-label group and exclude any entire group with conflicting labels. This removed 66 exact and 125 additional near copies. No group had conflicting labels. This lexical test can miss paraphrases. [Algorithm](reviewlab/deduplicate.py)
+3. Split the 40,239 retained reviews 80/20 with seed **42**, stratified jointly by category and source label. Fit the vocabulary, inverse document frequencies and logistic regression on the 32,191 training rows only. Use unigrams and bigrams, sublinear term frequency, L2-normalized vectors, minimum document frequency 2 and up to 50,000 features. Logistic regression uses L2 regularization, C = 4, the liblinear solver and a fixed 0.50 threshold. Only the rules receive the star rating.
+4. Apply the same unchanged decision thresholds to all 8,048 held-out records. An [independent regression test](tests/test_deduplicate.py) checks the whole published split for cross-partition overlap under the stated similarity measure.
 
-| Method | Precision | Recall | F1 | ROC-AUC |
+### Rule baselines
+
+The **four fixed rules** each cast one vote. Two or more votes assign CG. The tests are (1) fewer than 12 words, (2) a 1- or 5-star rating, (3) at least 8% of all word tokens in the evaluative lexicon and (4) at least two consecutive `!` or `?` characters in any combination. The lexicon is *amazing, awesome, best, excellent, fantastic, flawless, horrible, incredible, outstanding, perfect, terrible, unbeatable, worst*. [Four-rule implementation](reviewlab/model.py)
+
+The **six weighted rules** came from the earlier Gemini-assisted prototype. Add the applicable points, cap the total at 1 and assign CG at **0.45 or above**. The [implementation](reviewlab/weighted_rules.py) includes the fixed 18 promotional expressions.
+
+| Signal | Condition and points |
+| --- | --- |
+| Extreme rating and short text | Fewer than 20 words and either 1 or 5 stars adds 0.30. |
+| Promotional language | At least two distinct listed phrases found as lowercase substrings adds 0.35. Exactly one phrase in fewer than 30 words adds 0.20. |
+| Low word diversity | At least 25 words with distinct words / total words below 0.58 adds 0.30. |
+| Repeated word pairs | At least 12 words and at least three adjacent-pair occurrences beyond the distinct pair count adds 0.25. |
+| Emphasis | At least three exclamation marks anywhere or at least two all-uppercase ASCII words of three or more letters adds 0.20. |
+| Repeated sentence openings | At least three punctuation-delimited fragments longer than three characters, with two qualifying fragments sharing their first two lowercased words, adds 0.20. |
+
+### Results on 8,048 held-out reviews
+
+| Method | Precision | Recall | F1 for CG | ROC-AUC |
 | --- | ---: | ---: | ---: | ---: |
-| TF-IDF + logistic regression | 0.923 | 0.896 | **0.909** | 0.972 |
-| Six weighted rules | 0.675 | 0.370 | **0.478** | 0.640 |
-| Four fixed rules | 0.183 | 0.018 | **0.032** | 0.477 |
-| Always predict CG, class-balance reference | 0.499 | 1.000 | 0.666 | 0.500 |
+| TF-IDF + logistic regression | 0.926 | 0.898 | **0.912** | 0.973 |
+| Six weighted rules | 0.662 | 0.361 | **0.467** | 0.635 |
+| Four fixed rules | 0.176 | 0.017 | **0.031** | 0.473 |
+| Always predict CG, class-balance reference | 0.498 | 1.000 | 0.664 | 0.500 |
 
 | Source label | Model → OR | Model → CG | Six rules → OR | Six rules → CG | Four rules → OR | Four rules → CG |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| OR (4,044) | 3,744 | 300 | 3,327 | 717 | 3,726 | 318 |
-| CG (4,029) | 420 | 3,609 | 2,537 | 1,492 | 3,958 | 71 |
+| OR (4,044) | 3,757 | 287 | 3,306 | 738 | 3,725 | 319 |
+| CG (4,004) | 409 | 3,595 | 2,558 | 1,446 | 3,936 | 68 |
 
-ROC-AUC uses the continuous model score, the weighted rule score or the simple vote count. The four rules caught 71 of 4,029 CG texts. Repetition-aware rules caught 1,492 and also flagged 717 original reviews. The classifier misclassified 300 original reviews. Checking an individual review for fraud would require independent evidence of the reviewer's experience and intent.
+The classifier found 3,595 of 4,004 generated reviews and flagged 287 original reviews. It has the highest CG F1 of the tested methods. Both rule sets have lower CG F1 than the always-CG reference, which achieves perfect recall by flagging every original review too. ROC-AUC uses model scores, weighted sums or vote counts. A change relative to the 3 December progress brief cannot isolate a model improvement because deduplication changed the held-out records.
 
-For an input with term vector **x**, the model score is **sigmoid(intercept + Σ wⱼxⱼ)**. The inspector displays the exact positive and negative log-odds contributions and the full list under **All term contributions**. One test row had no vocabulary match. The fixed benchmark includes its intercept-only prediction. In interactive use the inspector indicates **No match** and abstains.
+For a review with TF-IDF vector **x**, the model score is **sigmoid(intercept + Σ wⱼxⱼ)**. The inspector displays the TF-IDF value, learned coefficient and signed contribution for each matched term. One held-out row has no matching feature. Its benchmark prediction uses the intercept only. The interactive inspector displays **No match** for such inputs.
 
 ## Reproduce the experiment
 
-These commands use the environment created above. Training unpacks the included OSF source, checks its digest and caches it at `data/reviews.csv`. It fits the classifier, scores all three methods and writes the model, holdout and metrics as one ZIP containing ordinary JSON and CSV. Training and comparison both work offline after dependency installation.
+With the environment installed, all three commands run offline. Training verifies the source and writes the [fitted model, scored holdout and metrics](artifacts/screening.zip) and [readable benchmark including ten categories](results/benchmark.json). The second command fits the other prototype’s model on exactly the same records. [Results of that comparison](results/variant-comparison.json) · [Two prototypes, in Turkish](docs/comparison-tr.md)
 
 ```powershell
-.\.venv\Scripts\python.exe -m reviewlab.train
+.\.venv\Scripts\python.exe -m reviewlab.train --report results/benchmark.json
+.\.venv\Scripts\python.exe -m reviewlab.compare_variants --output results/variant-comparison.json
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-The test suite checks data cleaning, the rule boundaries, all 8,073 saved scores and votes, every category's metrics, the signed explanation arithmetic and the main Streamlit interactions. The experimental artifact contains [the fitted model, scored holdout and benchmark](artifacts/screening.zip).
+## Individual work and disclosure
 
-To repeat the earlier prototype's classifier on the identical split, run `python -m reviewlab.compare_variants` in the environment. [Numerical comparison](results/variant-comparison.json)
-
-## Individual scope and AI assistance
-
-İsmail Karadayı owns Parts A–F in the individual project plan. Codex assisted with implementation, source lookup, experiments, tests and drafting these progress materials. Student review, the final interpretation, an updated disclosure and the signed contribution statement are scheduled for final submission.
+İsmail Karadayı is responsible for Parts A–F. Codex assisted with source discovery, code, tests, experiments and working notes. The six weighted rules originated in the Gemini-assisted prototype. The student’s independent reading, final synthesis, signed contribution statement and in-class presentation remain on the [submission checklist](docs/feedback-tr.md).

@@ -1,5 +1,7 @@
 # 3 Aralık 2026 · İlerleme görüşmesi
 
+> **3 Aralık arşivi.** Bu sayfa ve o günkü PDF eski test kümesini anlatıyor. 4 Aralık'ta yakın kopyalar da ayrımdan önce temizlendi. Final için [güncel sonuçları, demo sırasını ve bireysel teslim planını](feedback-tr.md) kullan.
+
 **Proje sorumlusu İsmail Karadayı.** Görüşmede kullanılacak materyaller [tek sayfalık İngilizce özet](../output/pdf/progress-brief.pdf), [yerel demo](http://127.0.0.1:8501) ve [iki prototipin karşılaştırması](comparison-tr.md).
 
 ## Dört dakikalık demo
