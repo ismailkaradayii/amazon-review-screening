@@ -38,7 +38,7 @@ def comparison() -> dict:
         "train_rows": len(training), "test_rows": len(test), "positive_class": "CG",
         "matrix_order": ["OR", "CG"],
         "repository_ml": report["overall"]["model"],
-        "earlier_gemini_ml": evaluate(test.target, scores, 0.50),
+        "tfidf_20k_lbfgs": evaluate(test.target, scores, 0.50),
         "four_fixed_rules": report["overall"]["rules"],
         "six_weighted_rules": report["overall"]["weighted_rules"],
     }

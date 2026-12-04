@@ -6,3 +6,5 @@ data/
 .streamlit/secrets.toml
 .env
 *.log
+/output/pdf/geri-bildirim-ozeti.pdf
+/scripts/feedback_brief.py

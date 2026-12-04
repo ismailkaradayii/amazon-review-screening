@@ -1,4 +1,4 @@
-"""Six weighted heuristics from the earlier Gemini-assisted prototype, with its fixed threshold."""
+"""Six weighted review heuristics from the earlier prototype, evaluated at the original cutoff."""
 
 from dataclasses import dataclass
 import re
